@@ -1,6 +1,7 @@
 from typing import Optional
 from time import monotonic
 from math import ceil
+from datetime import datetime
 
 
 class UnidadeMock:
@@ -28,7 +29,9 @@ class NotificacaoMock:
         self.notificacoes = {}
         self.inicios = {}
 
-    def simular_disparo_alerta(self, id_visita, nome_visitante, morador):
+    def simular_disparo_alerta(
+        self, id_visita, nome_visitante, morador, data_hora_envio=None
+    ):
 
         notificacao = {
             "id_visita": id_visita,
@@ -40,9 +43,23 @@ class NotificacaoMock:
         }
 
         self.notificacoes[id_visita] = notificacao
-        self.inicios[id_visita] = monotonic()
+        enviado = data_hora_envio or datetime.now()
+        decorrido = max(0, (datetime.now() - enviado).total_seconds())
+        self.inicios[id_visita] = monotonic() - decorrido
 
         return notificacao
+
+    def restaurar_notificacao(
+        self, id_visita, nome_visitante, morador, status, data_hora_envio
+    ):
+        notificacao = self.simular_disparo_alerta(
+            id_visita, nome_visitante, morador, data_hora_envio
+        )
+        notificacao["status_resposta"] = status
+        return notificacao
+
+    def listar(self):
+        return list(self.notificacoes.values())
 
     def simular_resposta_morador(self, id_visita, resposta):
        

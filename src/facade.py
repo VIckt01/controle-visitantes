@@ -2,8 +2,15 @@ import re
 from datetime import datetime
 from typing import Dict, Optional, List
 from src.models import Visitante, Visita
-from src.repositories import VisitanteRepository, VisitaRepository
+from src.repositories import (
+    VisitanteRepository,
+    VisitaRepository,
+    MySQLUnidadeRepository,
+    MySQLVisitanteRepository,
+    MySQLVisitaRepository,
+)
 from src.mocks import UnidadeMock, MoradorMock, NotificacaoMock
+from src.database import MySQLDatabase
 
 class RegraDeNegocioException(Exception):
     def __init__(self, mensagem, campo=None):
@@ -12,12 +19,27 @@ class RegraDeNegocioException(Exception):
 
 
 class PortariaFacade:
-    def __init__(self):
-        self.visitante_repo = VisitanteRepository()
-        self.visita_repo = VisitaRepository()
+    def __init__(
+        self,
+        visitante_repo=None,
+        visita_repo=None,
+        unidade_repo=None,
+    ):
+        self.visitante_repo = visitante_repo or VisitanteRepository()
+        self.visita_repo = visita_repo or VisitaRepository()
         self.unidade_mock = UnidadeMock()
         self.morador_mock = MoradorMock()
+        self.unidade_repo = unidade_repo
         self.notificacao_mock = NotificacaoMock()
+
+    @classmethod
+    def com_mysql(cls):
+        database = MySQLDatabase.from_environment()
+        return cls(
+            visitante_repo=MySQLVisitanteRepository(database),
+            visita_repo=MySQLVisitaRepository(database),
+            unidade_repo=MySQLUnidadeRepository(database),
+        )
 
     @staticmethod
     def validar_formato_cpf(cpf: str) -> bool:
@@ -59,16 +81,58 @@ class PortariaFacade:
         return self.visitante_repo.buscar_por_id(id_visitante)
 
     def listar_unidades_ocupadas(self) -> Dict[str, Optional[str]]:
+        if self.unidade_repo is not None:
+            return self.unidade_repo.listar_ocupadas()
         return {
             unidade: self.morador_mock.simular_busca_responsavel(unidade)
             for unidade in sorted(self.unidade_mock.unidades_ocupadas)
         }
 
     def listar_notificacoes(self) -> List[Dict]:
-        notificacoes = list(self.notificacao_mock.notificacoes.values())
+        self._restaurar_notificacoes_pendentes()
+        notificacoes = self.notificacao_mock.listar()
         for notificacao in notificacoes:
             self.verificar_tempo_limite(notificacao["id_visita"])
-        return notificacoes
+        return self.notificacao_mock.listar()
+
+    def _restaurar_notificacoes_pendentes(self) -> None:
+        # No app MySQL, reconstrói a simulação usando os dados persistidos
+        # da visita, visitante e unidade, sem armazenar notificações no banco.
+        if self.unidade_repo is None:
+            return
+
+        for visita in self.visita_repo.listar_todas():
+            if visita.id_visita in self.notificacao_mock.notificacoes:
+                continue
+
+            visitante = self.visitante_repo.buscar_por_id(visita.id_visitante)
+            if visitante is None:
+                continue
+
+            if self.unidade_repo is not None:
+                morador = self.unidade_repo.buscar_responsavel(visita.id_unidade)
+            else:
+                morador = self.morador_mock.simular_busca_responsavel(
+                    visita.id_unidade
+                )
+
+            status_resposta = {
+                "Solicitada": "Pendente",
+                "Autorizada": "Autorizada",
+                "Entrada Recusada pelo Morador": "Negada",
+                "Não Respondido": "Não Respondido",
+                "Em Andamento": "Entrada Confirmada",
+                "Ausente": "Ausente",
+            }.get(visita.status_visita)
+
+            if status_resposta is not None:
+                self.notificacao_mock.restaurar_notificacao(
+                    visita.id_visita,
+                    visitante.nome_completo,
+                    morador,
+                    status_resposta,
+                    visita.data_hora_solicitacao,
+                )
 
     def listar_solicitacoes(self) -> List[Dict]:
         solicitacoes = []
@@ -100,7 +164,12 @@ class PortariaFacade:
         if visitante is None:
             raise RegraDeNegocioException("visitante não encontrado")
 
-        if not self.unidade_mock.validar_unidade_ocupada(identificador_unidade):
+        unidade_valida = (
+            self.unidade_repo.validar_unidade_ocupada(identificador_unidade)
+            if self.unidade_repo is not None
+            else self.unidade_mock.validar_unidade_ocupada(identificador_unidade)
+        )
+        if not unidade_valida:
             raise RegraDeNegocioException("unidade inválida ou desocupada")
 
         if self.visita_repo.possui_visita_em_andamento(id_visitante):
@@ -110,8 +179,10 @@ class PortariaFacade:
             id_visitante, identificador_unidade
         )
 
-        responsavel = self.morador_mock.simular_busca_responsavel(
-            identificador_unidade
+        responsavel = (
+            self.unidade_repo.buscar_responsavel(identificador_unidade)
+            if self.unidade_repo is not None
+            else self.morador_mock.simular_busca_responsavel(identificador_unidade)
         )
 
         notificacao = self.notificacao_mock.simular_disparo_alerta(
@@ -153,6 +224,7 @@ class PortariaFacade:
             raise RegraDeNegocioException("notificação não encontrada")
 
         visita.status_visita = "Autorizada"
+        self.visita_repo.atualizar(visita)
 
         return {
             "id_visita": id_visita,
@@ -186,6 +258,7 @@ class PortariaFacade:
             raise RegraDeNegocioException("notificação não encontrada")
 
         visita.status_visita = "Entrada Recusada pelo Morador"
+        self.visita_repo.atualizar(visita)
 
         return {
             "id_visita": id_visita,
@@ -214,6 +287,7 @@ class PortariaFacade:
 
             if segundos == 0:
                 visita.status_visita = "Não Respondido"
+                self.visita_repo.atualizar(visita)
 
                 self.notificacao_mock.simular_resposta_morador(
                     id_visita, "Não Respondido"
@@ -243,6 +317,7 @@ class PortariaFacade:
 
         visita.data_hora_entrada = datetime.now()
         visita.status_visita = "Em Andamento"
+        self.visita_repo.atualizar(visita)
 
         return {
             "id_visita": id_visita,
@@ -299,6 +374,7 @@ class PortariaFacade:
 
         visita.data_hora_saida = datetime.now()
         visita.status_visita = "Ausente"
+        self.visita_repo.atualizar(visita)
 
         return {
             "id_visita": id_visita,

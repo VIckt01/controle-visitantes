@@ -3,7 +3,7 @@ from src.facade import PortariaFacade, RegraDeNegocioException
 
 app = Flask(__name__)
 
-facade = PortariaFacade()
+facade = PortariaFacade.com_mysql()
 
 
 @app.route("/", methods=["GET", "POST"])

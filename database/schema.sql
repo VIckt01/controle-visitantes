@@ -16,6 +16,15 @@ CREATE TABLE IF NOT EXISTS unidade (
     morador_responsavel VARCHAR(255) NOT NULL
 );
 
+INSERT INTO unidade (
+    id_unidade, bloco, apartamento, ocupada, morador_responsavel
+) VALUES
+    ('Bloco A - 101', 'A', '101', TRUE, 'Carlos Silva'),
+    ('Bloco A - 102', 'A', '102', TRUE, 'Ana Souza'),
+    ('Bloco B - 201', 'B', '201', TRUE, 'Mariana Oliveira')
+ON DUPLICATE KEY UPDATE
+    id_unidade = VALUES(id_unidade);
+
 CREATE TABLE IF NOT EXISTS visita (
     id_visita INT AUTO_INCREMENT PRIMARY KEY,
     id_visitante INT NOT NULL,
