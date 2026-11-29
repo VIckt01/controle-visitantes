@@ -55,6 +55,44 @@ class PortariaFacade:
             raise RegraDeNegocioException("formato inválido")
         return self.visitante_repo.buscar_por_cpf(cpf)
 
+    def buscar_visitante_por_id(self, id_visitante: int) -> Optional[Visitante]:
+        return self.visitante_repo.buscar_por_id(id_visitante)
+
+    def listar_unidades_ocupadas(self) -> Dict[str, Optional[str]]:
+        return {
+            unidade: self.morador_mock.simular_busca_responsavel(unidade)
+            for unidade in sorted(self.unidade_mock.unidades_ocupadas)
+        }
+
+    def listar_notificacoes(self) -> List[Dict]:
+        notificacoes = list(self.notificacao_mock.notificacoes.values())
+        for notificacao in notificacoes:
+            self.verificar_tempo_limite(notificacao["id_visita"])
+        return notificacoes
+
+    def listar_solicitacoes(self) -> List[Dict]:
+        solicitacoes = []
+
+        for notificacao in self.listar_notificacoes():
+            id_visita = notificacao["id_visita"]
+            visita = self.visita_repo.buscar_por_id(id_visita)
+
+            if visita is None or visita.status_visita == "Ausente":
+                continue
+
+            solicitacoes.append({
+                "id_visita": id_visita,
+                "visitante": notificacao["visitante"],
+                "morador": notificacao["morador"],
+                "unidade": visita.id_unidade,
+                "status": visita.status_visita,
+                "segundos_restantes":
+                    self.notificacao_mock.segundos_restantes(id_visita)
+                    if visita.status_visita == "Solicitada" else None
+            })
+
+        return solicitacoes
+
     def vincular_visita_unidade(self, id_visitante: int, identificador_unidade: str) -> Dict:
 
         visitante = self.visitante_repo.buscar_por_id(id_visitante)
@@ -91,7 +129,7 @@ class PortariaFacade:
             "evento_disparado": True,
             "notificacao": notificacao
         }
-       
+
     def autorizar_entrada(self, id_visita: int) -> Dict:
 
         visita = self.visita_repo.buscar_por_id(id_visita)
@@ -122,7 +160,7 @@ class PortariaFacade:
             "alerta": "Entrada autorizada pelo morador",
             "tipo_alerta": "sucesso"
         }
-       
+
     def negar_entrada(self, id_visita: int) -> Dict:
 
         visita = self.visita_repo.buscar_por_id(id_visita)
@@ -155,7 +193,7 @@ class PortariaFacade:
             "alerta": "Entrada recusada pelo morador",
             "tipo_alerta": "critico"
         }
-    
+
     def verificar_tempo_limite(self, id_visita: int) -> Optional[Dict]:
 
         visita = self.visita_repo.buscar_por_id(id_visita)
@@ -269,4 +307,4 @@ class PortariaFacade:
                 "%Y-%m-%d %H:%M:%S"
             ),
             "mensagem": "Saída registrada com sucesso"
-        }    
+        }

@@ -14,10 +14,7 @@ def inicio():
     dados_cadastro = {}
     visitante = None
 
-    unidades = {
-        unidade: facade.morador_mock.simular_busca_responsavel(unidade)
-        for unidade in sorted(facade.unidade_mock.unidades_ocupadas)
-    }
+    unidades = facade.listar_unidades_ocupadas()
 
     if request.method == "POST":
 
@@ -55,9 +52,7 @@ def inicio():
 
                 unidade = request.form.get("unidade", "")
 
-                visitante = facade.visitante_repo.buscar_por_id(
-                    id_visitante
-                )
+                visitante = facade.buscar_visitante_por_id(id_visitante)
 
                 resultado = facade.vincular_visita_unidade(
                     id_visitante, unidade
@@ -104,12 +99,7 @@ def painel_morador():
         except RegraDeNegocioException as erro:
             mensagem = str(erro)
 
-    notificacoes = list(
-        facade.notificacao_mock.notificacoes.values()
-    )
-
-    for notificacao in notificacoes:
-        facade.verificar_tempo_limite(notificacao["id_visita"])
+    notificacoes = facade.listar_notificacoes()
 
     return render_template(
         "morador.html",
@@ -120,34 +110,7 @@ def painel_morador():
 @app.route("/api/solicitacoes")
 def listar_solicitacoes():
 
-    solicitacoes = []
-
-    for notificacao in list(
-        facade.notificacao_mock.notificacoes.values()
-    ):
-
-        id_visita = notificacao["id_visita"]
-
-        facade.verificar_tempo_limite(id_visita)
-
-        visita = facade.visita_repo.buscar_por_id(id_visita)
-        
-        if visita.status_visita == "Ausente":
-            continue
-
-        solicitacoes.append({
-            "id_visita": id_visita,
-            "visitante": notificacao["visitante"],
-            "morador": notificacao["morador"],
-            "unidade": visita.id_unidade,
-            "status": visita.status_visita,
-            "segundos_restantes":
-                facade.notificacao_mock.segundos_restantes(
-                    id_visita
-                ) if visita.status_visita == "Solicitada" else None
-        })
-
-    return jsonify(solicitacoes)
+    return jsonify(facade.listar_solicitacoes())
 
 @app.route("/api/confirmar-entrada/<int:id_visita>", methods=["POST"])
 def confirmar_entrada(id_visita):
