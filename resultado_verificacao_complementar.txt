@@ -1,0 +1,4 @@
+OK: autorização, entrada, permanência, saída, bloqueios e nova visita
+OK: recusa e bloqueio de entrada
+OK: expiração de 180 segundos e bloqueio de resposta tardia
+OK: renderização Jinja e sintaxe JavaScript dos dois painéis
