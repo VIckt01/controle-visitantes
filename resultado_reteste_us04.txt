@@ -1,0 +1,32 @@
+test_cadastro_valido (test_us04.TestUS041.test_cadastro_valido) ... ok
+test_cpf_repetido (test_us04.TestUS041.test_cpf_repetido) ... ok
+test_cpf_tamanho_invalido (test_us04.TestUS041.test_cpf_tamanho_invalido) ... ok
+test_cpf_vazio (test_us04.TestUS041.test_cpf_vazio) ... ok
+test_data_futura (test_us04.TestUS041.test_data_futura) ... ok
+test_data_inexistente (test_us04.TestUS041.test_data_inexistente) ... ok
+test_data_vazia (test_us04.TestUS041.test_data_vazia) ... ok
+test_nome_vazio (test_us04.TestUS041.test_nome_vazio) ... ok
+test_busca_cpf_existente (test_us04.TestUS042.test_busca_cpf_existente) ... ok
+test_busca_cpf_formatado (test_us04.TestUS042.test_busca_cpf_formatado) ... ok
+test_busca_cpf_inexistente (test_us04.TestUS042.test_busca_cpf_inexistente) ... ok
+test_busca_cpf_invalido (test_us04.TestUS042.test_busca_cpf_invalido) ... ok
+test_cadastro_duplicado (test_us04.TestUS042.test_cadastro_duplicado) ... ok
+test_cadastro_duplicado_formatado (test_us04.TestUS042.test_cadastro_duplicado_formatado) ... ok
+test_data_hora_solicitacao (test_us04.TestUS043.test_data_hora_solicitacao) ... ok
+test_disparo_notificacao (test_us04.TestUS043.test_disparo_notificacao) ... ok
+test_morador_responsavel (test_us04.TestUS043.test_morador_responsavel) ... ok
+test_solicitacao_duplicada (test_us04.TestUS043.test_solicitacao_duplicada) ... ok
+test_unidade_invalida (test_us04.TestUS043.test_unidade_invalida) ... ok
+test_unidade_valida (test_us04.TestUS043.test_unidade_valida) ... ok
+test_visita_simultanea (test_us04.TestUS043.test_visita_simultanea) ... ok
+test_visitante_inexistente (test_us04.TestUS043.test_visitante_inexistente) ... ok
+test_cadastro_invalido_nao_salvo (test_us04.TestUS04CasosLimite.test_cadastro_invalido_nao_salvo) ... ok
+test_cpf_com_excesso_de_digitos (test_us04.TestUS04CasosLimite.test_cpf_com_excesso_de_digitos) ... ok
+test_cpf_com_letras (test_us04.TestUS04CasosLimite.test_cpf_com_letras) ... ok
+test_data_valida_ano_bissexto (test_us04.TestUS04CasosLimite.test_data_valida_ano_bissexto) ... ok
+test_nome_apenas_espacos (test_us04.TestUS04CasosLimite.test_nome_apenas_espacos) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.002s
+
+OK

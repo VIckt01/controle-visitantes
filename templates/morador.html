@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel do Morador</title>
+</head>
+<body>
+
+    <h1>Painel do Morador</h1>
+
+    <a href="/">Voltar à portaria</a>
+
+    <hr>
+
+    {% if mensagem %}
+        <p>{{ mensagem }}</p>
+    {% endif %}
+
+    <div id="notificacoes-morador">
+    <h2>Solicitações de visita</h2>
+
+    {% for n in notificacoes %}
+
+        <h3>{{ n.morador }}</h3>
+
+        <p>Visitante: {{ n.visitante }}</p>
+        <p>{{ n.mensagem }}</p>
+        <p>Status: {{ n.status_resposta }}</p>
+
+        {% if n.status_resposta == "Pendente" %}
+
+            <form method="POST">
+
+                <input type="hidden" name="id_visita"
+                       value="{{ n.id_visita }}">
+
+                <button type="submit" name="acao"
+                        value="autorizar"
+                        style="background:green;color:white;">
+                    Autorizar
+                </button>
+
+                <button type="submit" name="acao"
+                        value="negar"
+                        style="background:red;color:white;">
+                    Negar
+                </button>
+
+            </form>
+
+        {% endif %}
+
+        <hr>
+
+    {% else %}
+
+        <p>Nenhuma solicitação de visita.</p>
+
+    {% endfor %}
+    </div>
+
+    <script>
+        async function atualizarNotificacoes() {
+            try {
+                const resposta = await fetch("/morador", {cache: "no-store"});
+                if (!resposta.ok) return;
+                const html = await resposta.text();
+                const doc = new DOMParser().parseFromString(html, "text/html");
+                const novas = doc.getElementById("notificacoes-morador");
+                const painel = document.getElementById("notificacoes-morador");
+                if (novas && painel.innerHTML !== novas.innerHTML) {
+                    painel.innerHTML = novas.innerHTML;
+                }
+            } catch (erro) {
+                console.error(erro);
+            }
+        }
+        setInterval(atualizarNotificacoes, 1000);
+    </script>
+</body>
+</html>

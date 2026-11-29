@@ -1,4 +1,6 @@
 from typing import Optional
+from time import monotonic
+from math import ceil
 
 
 class UnidadeMock:
@@ -19,3 +21,45 @@ class MoradorMock:
 
     def simular_busca_responsavel(self, identificador_unidade: str) -> Optional[str]:
         return self.moradores.get(identificador_unidade)
+    
+class NotificacaoMock:
+
+    def __init__(self):
+        self.notificacoes = {}
+        self.inicios = {}
+
+    def simular_disparo_alerta(self, id_visita, nome_visitante, morador):
+
+        notificacao = {
+            "id_visita": id_visita,
+            "visitante": nome_visitante,
+            "morador": morador,
+            "mensagem": f"{nome_visitante} está aguardando na portaria.",
+            "opcoes": ["Autorizar", "Negar"],
+            "status_resposta": "Pendente"
+        }
+
+        self.notificacoes[id_visita] = notificacao
+        self.inicios[id_visita] = monotonic()
+
+        return notificacao
+
+    def simular_resposta_morador(self, id_visita, resposta):
+       
+        notificacao = self.notificacoes.get(id_visita)
+
+        if notificacao is None:
+            return None
+
+        notificacao["status_resposta"] = resposta
+
+        return notificacao
+    
+    def segundos_restantes(self, id_visita):
+
+        if id_visita not in self.inicios:
+            return None
+
+        tempo_decorrido = monotonic() - self.inicios[id_visita]
+
+        return max(0, ceil(180 - tempo_decorrido))

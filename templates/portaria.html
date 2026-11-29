@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Controle de Visitantes</title>
+</head>
+<body>
+
+    <h1>Controle de Visitantes</h1>
+    <a href="/morador" target="_blank" rel="noopener">
+    Abrir painel do morador
+</a>
+    <p>Grupo G2 - Engenharia de Software</p>
+
+    <hr>
+
+    <h2>Cadastro de visitante</h2>
+
+    <form method="POST" novalidate>
+        <input type="hidden" name="acao" value="cadastrar">
+
+        <label>Nome completo:</label><br>
+        <input type="text" name="nome" value="{{ dados_cadastro.get('nome', '') }}" required><br>
+        {% if erros_cadastro.get('nome') %}<span style="color:darkred" role="alert">{{ erros_cadastro['nome'] }}</span><br>{% endif %}<br>
+
+        <label>CPF:</label><br>
+        <input type="text" name="cpf" value="{{ dados_cadastro.get('cpf', '') }}" required><br>
+        {% if erros_cadastro.get('cpf') %}<span style="color:darkred" role="alert">{{ erros_cadastro['cpf'] }}</span><br>{% endif %}<br>
+
+        <label>Data de nascimento:</label><br>
+        <input type="date" name="data_nascimento" value="{{ dados_cadastro.get('data_nascimento', '') }}" required><br>
+        {% if erros_cadastro.get('data_nascimento') %}<span style="color:darkred" role="alert">{{ erros_cadastro['data_nascimento'] }}</span><br>{% endif %}<br>
+
+        <button type="submit">Cadastrar visitante</button>
+    </form>
+
+    <hr>
+
+    <h2>Buscar visitante</h2>
+
+    <form method="POST">
+        <input type="hidden" name="acao" value="buscar">
+
+        <label>CPF:</label><br>
+        <input type="text" name="cpf" required>
+
+        <button type="submit">Buscar</button>
+    </form>
+
+    {% if mensagem %}
+        <p>{{ mensagem }}</p>
+    {% endif %}
+
+    {% if visitante %}
+        <h3>Dados do visitante</h3>
+
+        <p>ID: {{ visitante.id_visitante }}</p>
+        <p>Nome: {{ visitante.nome_completo }}</p>
+        <p>CPF: {{ visitante.documento }}</p>
+        <p>Nascimento: {{ visitante.data_nascimento }}</p>
+                <hr>
+
+        <h3>Vincular visita à unidade</h3>
+
+        <form method="POST">
+
+            <input type="hidden" name="acao" value="vincular">
+
+            <input type="hidden" name="id_visitante"
+                   value="{{ visitante.id_visitante }}">
+
+            <label>Unidade de destino:</label><br>
+
+            <select name="unidade" required>
+                <option value="">Selecione uma unidade</option>
+
+                {% for unidade, morador in unidades.items() %}
+                    <option value="{{ unidade }}">
+                        {{ unidade }} - {{ morador }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <br><br>
+
+            <button type="submit">
+                Solicitar autorização
+            </button>
+
+        </form>
+    {% endif %}
+
+    <hr>
+
+<h2>Solicitações de autorização</h2>
+
+<div id="solicitacoes"></div>
+
+<script>
+
+    async function atualizarSolicitacoes() {
+
+        const painel = document.getElementById("solicitacoes");
+
+        try {
+
+            const resposta = await fetch("/api/solicitacoes");
+
+            if (!resposta.ok) {
+                throw new Error("Falha na consulta");
+            }
+
+            const solicitacoes = await resposta.json();
+
+            painel.replaceChildren();
+
+            if (solicitacoes.length === 0) {
+                painel.textContent = "Nenhuma solicitação.";
+                return;
+            }
+
+            for (const s of solicitacoes) {
+
+                const bloco = document.createElement("div");
+
+                const nome = document.createElement("h3");
+                nome.textContent = s.visitante;
+
+                const unidade = document.createElement("p");
+                unidade.textContent = s.unidade + " - " + s.morador;
+
+                const alerta = document.createElement("p");
+
+                if (s.status === "Solicitada") {
+
+                    const minutos = Math.floor(
+                        s.segundos_restantes / 60
+                    );
+
+                    const segundos = s.segundos_restantes % 60;
+
+                    const tempo =
+                        String(minutos).padStart(2, "0") + ":" +
+                        String(segundos).padStart(2, "0");
+
+                    alerta.textContent =
+                        "Aguardando resposta: " + tempo;
+
+                    alerta.style.color = "blue";
+
+                } else if (s.status === "Autorizada") {
+
+                    alerta.textContent =
+                        "Entrada autorizada pelo morador";
+
+                    alerta.style.color = "green";
+
+                } else if (
+                    s.status === "Entrada Recusada pelo Morador"
+                ) {
+
+                    alerta.textContent = "Entrada recusada pelo morador";
+
+                    alerta.style.color = "red";
+
+                } else if (s.status === "Não Respondido") {
+
+                    alerta.textContent =
+                        "Sem resposta no aplicativo. Tentar via interfone";
+
+                    alerta.style.color = "darkorange";
+
+                } else {
+
+                    alerta.textContent = s.status;
+
+                }
+
+               bloco.append(nome, unidade, alerta);
+
+if (s.status === "Autorizada") {
+
+    const botao = document.createElement("button");
+
+    botao.textContent = "Confirmar entrada";
+
+    botao.onclick = async function () {
+
+        try {
+
+            const resposta = await fetch(
+                "/api/confirmar-entrada/" + s.id_visita,
+                { method: "POST" }
+            );
+
+            const resultado = await resposta.json();
+
+            if (!resposta.ok) {
+                alert(resultado.erro);
+                return;
+            }
+
+            atualizarSolicitacoes();
+
+        } catch (erro) {
+            alert("Não foi possível confirmar a entrada.");
+        }
+
+    };
+
+    bloco.append(botao);
+
+}
+
+painel.append(bloco, document.createElement("hr"));
+
+            }
+
+        } catch (erro) {
+
+            painel.textContent =
+                "Não foi possível atualizar as solicitações.";
+
+        }
+
+    }
+
+    atualizarSolicitacoes();
+
+    setInterval(atualizarSolicitacoes, 1000);
+
+</script>
+
+<hr>
+
+<h2>Visitantes presentes</h2>
+
+<p id="total-presentes">0 visitantes presentes</p>
+
+<table border="1" cellpadding="10">
+
+    <thead>
+        <tr>
+            <th>Nome</th>
+            <th>CPF</th>
+            <th>Unidade</th>
+            <th>Horário de chegada</th>
+            <th>Tempo decorrido</th>
+            <th>Ações</th>
+        </tr>
+    </thead>
+
+    <tbody id="visitantes-presentes"></tbody>
+
+</table>
+
+<script>
+
+    async function atualizarPresentes() {
+
+        const tabela = document.getElementById(
+            "visitantes-presentes"
+        );
+
+        try {
+
+            const resposta = await fetch(
+                "/api/visitantes-presentes"
+            );
+
+            if (!resposta.ok) {
+                throw new Error("Falha na consulta");
+            }
+
+            const visitantes = await resposta.json();
+
+            tabela.replaceChildren();
+
+            document.getElementById(
+                "total-presentes"
+            ).textContent =
+                visitantes.length + " visitante(s) presente(s)";
+
+            for (const v of visitantes) {
+
+                const linha = document.createElement("tr");
+
+                const campos = [
+                    v.nome,
+                    v.cpf,
+                    v.unidade,
+                    v.horario_chegada,
+                    v.tempo_decorrido
+                ];
+
+                for (const campo of campos) {
+
+                    const celula = document.createElement("td");
+
+                    celula.textContent = campo;
+
+                    linha.append(celula);
+
+                }
+
+const celulaAcao = document.createElement("td");
+
+const botao = document.createElement("button");
+
+botao.textContent = "Registrar saída";
+botao.style.background = "darkred";
+botao.style.color = "white";
+
+botao.onclick = async function () {
+
+    if (!confirm("Confirma a saída de " + v.nome + "?")) {
+        return;
+    }
+
+    try {
+
+        const resposta = await fetch(
+            "/api/registrar-saida/" + v.id_visita,
+            { method: "POST" }
+        );
+
+        const resultado = await resposta.json();
+
+        if (!resposta.ok) {
+            alert(resultado.erro);
+            return;
+        }
+
+        atualizarPresentes();
+        atualizarSolicitacoes();
+
+    } catch (erro) {
+
+        alert("Não foi possível registrar a saída.");
+
+    }
+
+};
+
+celulaAcao.append(botao);
+linha.append(celulaAcao);
+
+tabela.append(linha);
+            }
+
+        } catch (erro) {
+
+            document.getElementById(
+                "total-presentes"
+            ).textContent =
+                "Erro ao consultar visitantes presentes.";
+
+        }
+
+    }
+
+    atualizarPresentes();
+
+    setInterval(atualizarPresentes, 1000);
+
+</script>
+
+</body>
+</html>
