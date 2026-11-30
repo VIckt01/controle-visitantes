@@ -58,10 +58,15 @@ def inicio():
                     id_visitante, unidade
                 )
 
-                mensagem = (
-                    "Solicitação enviada com sucesso para "
-                    + resultado["morador_responsavel"]
-                )
+                if resultado["status_visita"] == "Autorizada":
+                    mensagem = "Notificação simulada: entrada autorizada."
+                elif resultado["status_visita"] == "Negada":
+                    mensagem = "Notificação simulada: entrada negada."
+                else:
+                    mensagem = (
+                        "Notificação enviada; aguardando resposta por até "
+                        "180 segundos."
+                    )
 
         except RegraDeNegocioException as erro:
             mensagem = str(erro)
@@ -75,36 +80,6 @@ def inicio():
         unidades=unidades,
         erros_cadastro=erros_cadastro,
         dados_cadastro=dados_cadastro
-    )
-
-@app.route("/morador", methods=["GET", "POST"])
-def painel_morador():
-
-    mensagem = None
-
-    if request.method == "POST":
-
-        id_visita = request.form.get("id_visita", type=int)
-        acao = request.form.get("acao")
-
-        try:
-            if acao == "autorizar":
-                resultado = facade.autorizar_entrada(id_visita)
-                mensagem = resultado["alerta"]
-
-            elif acao == "negar":
-                resultado = facade.negar_entrada(id_visita)
-                mensagem = resultado["alerta"]
-
-        except RegraDeNegocioException as erro:
-            mensagem = str(erro)
-
-    notificacoes = facade.listar_notificacoes()
-
-    return render_template(
-        "morador.html",
-        notificacoes=notificacoes,
-        mensagem=mensagem
     )
 
 @app.route("/api/solicitacoes")

@@ -88,13 +88,6 @@ class PortariaFacade:
             for unidade in sorted(self.unidade_mock.unidades_ocupadas)
         }
 
-    def listar_notificacoes(self) -> List[Dict]:
-        self._restaurar_notificacoes_pendentes()
-        notificacoes = self.notificacao_mock.listar()
-        for notificacao in notificacoes:
-            self.verificar_tempo_limite(notificacao["id_visita"])
-        return self.notificacao_mock.listar()
-
     def _restaurar_notificacoes_pendentes(self) -> None:
         # No app MySQL, reconstrói a simulação usando os dados persistidos
         # da visita, visitante e unidade, sem armazenar notificações no banco.
@@ -119,7 +112,7 @@ class PortariaFacade:
             status_resposta = {
                 "Solicitada": "Pendente",
                 "Autorizada": "Autorizada",
-                "Entrada Recusada pelo Morador": "Negada",
+                "Negada": "Negada",
                 "Não Respondido": "Não Respondido",
                 "Em Andamento": "Entrada Confirmada",
                 "Ausente": "Ausente",
@@ -136,9 +129,11 @@ class PortariaFacade:
 
     def listar_solicitacoes(self) -> List[Dict]:
         solicitacoes = []
+        self._restaurar_notificacoes_pendentes()
 
-        for notificacao in self.listar_notificacoes():
+        for notificacao in self.notificacao_mock.listar():
             id_visita = notificacao["id_visita"]
+            self.verificar_tempo_limite(id_visita)
             visita = self.visita_repo.buscar_por_id(id_visita)
 
             if visita is None or visita.status_visita == "Ausente":
@@ -191,6 +186,16 @@ class PortariaFacade:
             responsavel
         )
 
+        resultado = notificacao["resultado_simulado"]
+        if resultado == "Autorizada":
+            nova_visita.status_visita = "Autorizada"
+            notificacao["status_resposta"] = "Autorizada"
+            self.visita_repo.atualizar(nova_visita)
+        elif resultado == "Negada":
+            nova_visita.status_visita = "Negada"
+            notificacao["status_resposta"] = "Negada"
+            self.visita_repo.atualizar(nova_visita)
+
         return {
             "id_visita": nova_visita.id_visita,
             "status_visita": nova_visita.status_visita,
@@ -199,72 +204,6 @@ class PortariaFacade:
             "data_hora_solicitacao": nova_visita.data_hora_solicitacao.strftime("%Y-%m-%d %H:%M:%S"),
             "evento_disparado": True,
             "notificacao": notificacao
-        }
-
-    def autorizar_entrada(self, id_visita: int) -> Dict:
-
-        visita = self.visita_repo.buscar_por_id(id_visita)
-
-        if visita is None:
-            raise RegraDeNegocioException("visita não encontrada")
-
-        if self.verificar_tempo_limite(id_visita) is not None:
-            raise RegraDeNegocioException("tempo limite de resposta expirado")
-
-        if visita.status_visita != "Solicitada":
-            raise RegraDeNegocioException(
-                "a visita não está aguardando autorização"
-            )
-
-        notificacao = self.notificacao_mock.simular_resposta_morador(
-            id_visita, "Autorizada"
-        )
-
-        if notificacao is None:
-            raise RegraDeNegocioException("notificação não encontrada")
-
-        visita.status_visita = "Autorizada"
-        self.visita_repo.atualizar(visita)
-
-        return {
-            "id_visita": id_visita,
-            "status_visita": visita.status_visita,
-            "alerta": "Entrada autorizada pelo morador",
-            "tipo_alerta": "sucesso"
-        }
-
-    def negar_entrada(self, id_visita: int) -> Dict:
-
-        visita = self.visita_repo.buscar_por_id(id_visita)
-
-        if visita is None:
-            raise RegraDeNegocioException("visita não encontrada")
-
-        if self.verificar_tempo_limite(id_visita) is not None:
-            raise RegraDeNegocioException(
-                "tempo limite de resposta expirado"
-            )
-
-        if visita.status_visita != "Solicitada":
-            raise RegraDeNegocioException(
-                "a visita não está aguardando autorização"
-            )
-
-        notificacao = self.notificacao_mock.simular_resposta_morador(
-            id_visita, "Negada"
-        )
-
-        if notificacao is None:
-            raise RegraDeNegocioException("notificação não encontrada")
-
-        visita.status_visita = "Entrada Recusada pelo Morador"
-        self.visita_repo.atualizar(visita)
-
-        return {
-            "id_visita": id_visita,
-            "status_visita": visita.status_visita,
-            "alerta": "Entrada recusada pelo morador",
-            "tipo_alerta": "critico"
         }
 
     def verificar_tempo_limite(self, id_visita: int) -> Optional[Dict]:
@@ -289,7 +228,7 @@ class PortariaFacade:
                 visita.status_visita = "Não Respondido"
                 self.visita_repo.atualizar(visita)
 
-                self.notificacao_mock.simular_resposta_morador(
+                self.notificacao_mock.atualizar_status(
                     id_visita, "Não Respondido"
                 )
 
@@ -297,7 +236,7 @@ class PortariaFacade:
             return {
                 "id_visita": id_visita,
                 "status_visita": visita.status_visita,
-                "alerta": "Sem resposta no aplicativo. Tentar via interfone",
+                "alerta": "Sem resposta à notificação. Tentar via interfone",
                 "tipo_alerta": "aviso"
             }
 

@@ -2,6 +2,7 @@ from typing import Optional
 from time import monotonic
 from math import ceil
 from datetime import datetime
+from random import choice
 
 
 class UnidadeMock:
@@ -33,13 +34,15 @@ class NotificacaoMock:
         self, id_visita, nome_visitante, morador, data_hora_envio=None
     ):
 
+        resultado_simulado = choice(("Autorizada", "Negada", "Sem Resposta"))
+
         notificacao = {
             "id_visita": id_visita,
             "visitante": nome_visitante,
             "morador": morador,
             "mensagem": f"{nome_visitante} está aguardando na portaria.",
-            "opcoes": ["Autorizar", "Negar"],
-            "status_resposta": "Pendente"
+            "resultado_simulado": resultado_simulado,
+            "status_resposta": "Pendente",
         }
 
         self.notificacoes[id_visita] = notificacao
@@ -52,23 +55,36 @@ class NotificacaoMock:
     def restaurar_notificacao(
         self, id_visita, nome_visitante, morador, status, data_hora_envio
     ):
-        notificacao = self.simular_disparo_alerta(
-            id_visita, nome_visitante, morador, data_hora_envio
-        )
-        notificacao["status_resposta"] = status
+        resultados = {
+            "Pendente": "Sem Resposta",
+            "Autorizada": "Autorizada",
+            "Negada": "Negada",
+            "Não Respondido": "Sem Resposta",
+        }
+        notificacao = {
+            "id_visita": id_visita,
+            "visitante": nome_visitante,
+            "morador": morador,
+            "mensagem": f"{nome_visitante} está aguardando na portaria.",
+            "resultado_simulado": resultados.get(status, "Sem Resposta"),
+            "status_resposta": status,
+        }
+        self.notificacoes[id_visita] = notificacao
+        enviado = data_hora_envio or datetime.now()
+        decorrido = max(0, (datetime.now() - enviado).total_seconds())
+        self.inicios[id_visita] = monotonic() - decorrido
         return notificacao
 
     def listar(self):
         return list(self.notificacoes.values())
 
-    def simular_resposta_morador(self, id_visita, resposta):
-       
+    def atualizar_status(self, id_visita, status):
         notificacao = self.notificacoes.get(id_visita)
 
         if notificacao is None:
             return None
 
-        notificacao["status_resposta"] = resposta
+        notificacao["status_resposta"] = status
 
         return notificacao
     

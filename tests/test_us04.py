@@ -1,5 +1,6 @@
 import unittest
 from datetime import date, timedelta
+from unittest.mock import patch
 from src.facade import PortariaFacade, RegraDeNegocioException
 
 
@@ -157,10 +158,11 @@ class TestUS043(unittest.TestCase):
         )
 
     def test_unidade_valida(self):
-        resultado = self.facade.vincular_visita_unidade(
-            self.visitante.id_visitante,
-            "Bloco A - 101"
-        )
+        with patch("src.mocks.choice", return_value="Sem Resposta"):
+            resultado = self.facade.vincular_visita_unidade(
+                self.visitante.id_visitante,
+                "Bloco A - 101"
+            )
 
         self.assertEqual(resultado["unidade"], "Bloco A - 101")
         self.assertEqual(resultado["status_visita"], "Solicitada")
@@ -207,7 +209,11 @@ class TestUS043(unittest.TestCase):
             "Bloco A - 101"
         )
 
-        self.facade.autorizar_entrada(resultado["id_visita"])
+        visita = self.facade.visita_repo.buscar_por_id(
+            resultado["id_visita"]
+        )
+        visita.status_visita = "Autorizada"
+        self.facade.visita_repo.atualizar(visita)
         self.facade.confirmar_entrada(resultado["id_visita"])
 
         with self.assertRaisesRegex(

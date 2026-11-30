@@ -7,9 +7,6 @@
 <body>
 
     <h1>Controle de Visitantes</h1>
-    <a href="/morador" target="_blank" rel="noopener">
-    Abrir painel do morador
-</a>
     <p>Grupo G2 - Engenharia de Software</p>
 
     <hr>
@@ -152,22 +149,20 @@
                 } else if (s.status === "Autorizada") {
 
                     alerta.textContent =
-                        "Entrada autorizada pelo morador";
+                        "Entrada autorizada pela notificação";
 
                     alerta.style.color = "green";
 
-                } else if (
-                    s.status === "Entrada Recusada pelo Morador"
-                ) {
+                } else if (s.status === "Negada") {
 
-                    alerta.textContent = "Entrada recusada pelo morador";
+                    alerta.textContent = "Entrada negada pela notificação";
 
                     alerta.style.color = "red";
 
                 } else if (s.status === "Não Respondido") {
 
                     alerta.textContent =
-                        "Sem resposta no aplicativo. Tentar via interfone";
+                        "Sem resposta à notificação. Tentar via interfone";
 
                     alerta.style.color = "darkorange";
 
